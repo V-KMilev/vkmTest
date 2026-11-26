@@ -32,7 +32,14 @@ set(_vkm_test_fixture_suites
     vkm_test_fixture_fast
 )
 
-foreach(_target vkm_test_tests ${_vkm_test_fixture_suites})
+# vkm_fixture has the shape that the checks ask for. vkm_careless fails each check, and vkm_vague does not say which target is missing.
+add_library(vkm_fixture_needed INTERFACE)
+add_library(vkm_fixture::needed ALIAS vkm_fixture_needed)
+add_subdirectory(fixture/library)
+add_subdirectory(fixture/careless)
+add_subdirectory(fixture/vague)
+
+foreach(_target vkm_test_tests ${_vkm_test_fixture_suites} vkm_fixture vkm_careless)
     target_compile_options(${_target} PRIVATE ${_vkm_test_warnings})
 endforeach()
 foreach(_target ${_vkm_test_fixture_suites})
@@ -300,3 +307,79 @@ _vkm_test_discovery("the tests are listed and run through the target's CROSSCOMP
 if(CMAKE_GENERATOR MATCHES "^Ninja")
     _vkm_test_discovery("with a multi-config generator, ctest needs -C to find the tests and fails one CTest without it" multi_config)
 endif()
+
+# Each check must pass the library in the right shape, and fail the others.
+vkm_test_consumer("vkm_test: the consumer check fails a library that configures without a target it requires" vkm_careless
+    REQUIRES vkm_fixture::needed
+)
+vkm_test_consumer("vkm_test: the consumer check fails a library that does not name the target it is missing" vkm_vague
+    REQUIRES vkm_fixture::needed
+)
+vkm_test_consumer("vkm_test: the consumer check passes a library that names the target it is missing, with the build's compiler and system whatever CXX says" vkm_fixture
+    REQUIRES vkm_fixture::needed
+)
+# With VKM_FIXTURE_SYSTEM set, vkm_fixture stops when it is configured for another system than the build's.
+set_tests_properties("vkm_test: the consumer check passes a library that names the target it is missing, with the build's compiler and system whatever CXX says"
+    PROPERTIES ENVIRONMENT
+        "CXX=${CMAKE_CURRENT_BINARY_DIR}/no_compiler;VKM_FIXTURE_SYSTEM=${CMAKE_SYSTEM_NAME}"
+)
+vkm_test_calls("vkm_test: the calls check passes a library that calls a symbol it must call" vkm_fixture
+    "^Vkm::Log::assertFail[(][)]$" CALLED ON
+)
+vkm_test_calls("vkm_test: the calls check passes a library that does not call a symbol it must not call" vkm_fixture "Tracy"
+    CALLED OFF
+)
+vkm_test_calls("vkm_test: the calls check does not take the definition of a symbol for a call" vkm_fixture "vkmFixtureHalf"
+    CALLED OFF
+)
+vkm_test_calls("vkm_test: the calls check names the object that calls a symbol it must not call" vkm_careless
+    "^Tracy" CALLED OFF
+)
+vkm_test_calls("vkm_test: the calls check fails a library that does not call a symbol it must call" vkm_fixture "Tracy"
+    CALLED ON
+)
+vkm_test_includes("vkm_test: the includes check passes a library that includes only what it is allowed to" vkm_fixture
+    ALLOW "needed/.*" "windows.h in system.h"
+)
+foreach(_promise
+    "a public header that includes a private one"
+    "an include that no rule allows, whatever its comment says"
+    "an include that its rule allows only in another file"
+    "an include or a file that a rule names only in part"
+)
+    vkm_test_includes("vkm_test: the includes check fails ${_promise}" vkm_careless ALLOW "windows.h in system.h")
+endforeach()
+vkm_test_includes("vkm_test: the includes check fails a library that has no folder of its name" vkm_fixture_needed)
+# Each of these checks must stop with its own message, and that message is what makes its test pass.
+set_tests_properties("vkm_test: the consumer check fails a library that configures without a target it requires"
+    PROPERTIES PASS_REGULAR_EXPRESSION "without vkm_fixture::needed it configures"
+)
+set_tests_properties("vkm_test: the consumer check fails a library that does not name the target it is missing"
+    PROPERTIES PASS_REGULAR_EXPRESSION "without vkm_fixture::needed it stops without naming it"
+)
+set_tests_properties("vkm_test: the calls check names the object that calls a symbol it must not call"
+    PROPERTIES PASS_REGULAR_EXPRESSION "These objects of vkm_careless call '\\^Tracy', though none should:.*half.cpp"
+)
+set_tests_properties("vkm_test: the calls check fails a library that does not call a symbol it must call"
+    PROPERTIES PASS_REGULAR_EXPRESSION "No object of vkm_fixture calls 'Tracy', though one should"
+)
+set_tests_properties("vkm_test: the includes check fails a public header that includes a private one"
+    PROPERTIES PASS_REGULAR_EXPRESSION "half.h: #include \"vkm_careless/detail/inside.h\" \\(a public header, including a private one\\)"
+)
+set_tests_properties("vkm_test: the includes check fails an include that no rule allows, whatever its comment says"
+    PROPERTIES PASS_REGULAR_EXPRESSION "inside.h: #include \"elsewhere/thing.h\"  // was #include <vector>\n"
+)
+set_tests_properties("vkm_test: the includes check fails an include that its rule allows only in another file"
+    PROPERTIES PASS_REGULAR_EXPRESSION "inside.h: #include <windows.h> \\(only system.h may include it\\)"
+)
+set_tests_properties("vkm_test: the includes check fails an include or a file that a rule names only in part"
+    PROPERTIES PASS_REGULAR_EXPRESSION
+        "mysystem.h: #include <windows.h> \\(only system.h may include it\\)\n[^\n]*mysystem.h: #include <xwindows.h>\n"
+)
+set_tests_properties("vkm_test: the includes check fails a library that has no folder of its name"
+    PROPERTIES PASS_REGULAR_EXPRESSION "vkm_fixture_needed/ holds no .h or .cpp file"
+)
+
+vkm_test_includes("vkm_test: every file includes only headers that it is allowed to" ${PROJECT_NAME}
+    ALLOW "windows.h|sys/prctl.h|sys/resource.h|sys/wait.h|unistd.h in main.cpp" "malloc.h in allocations.cpp"
+)

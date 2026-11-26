@@ -64,7 +64,7 @@ The three checks are labeled with their name's prefix, before its colon.
 
 ## Requirements
 
-CMake 3.25 or above, and GCC 12 or above or Clang, with C++17, through `g++` or `clang++` (clang-cl is refused), on Linux or on Windows (MSYS2's UCRT64), where a suite's binary lies within MAX_PATH, 260 characters, as the folders of its tests under it must.
+C++17, GCC 15.2 or Clang 21.1.8, CMake 3.28: the versions CI builds with, from `ci/toolchain.json`; through `g++` or `clang++` (clang-cl is refused), on Linux or on Windows, where a suite's binary lies within MAX_PATH, 260 characters, as the folders of its tests under it must.
 
 ## Use
 
@@ -82,16 +82,16 @@ The library is `vkm_test`, static, holding the runner's `main`: a suite's binary
 
 ## What it holds
 
-| File                                      | What                                                                                                                                      |
-|-------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|
-| `vkm_test/check.h`                        | `TEST`, `CHECK`, `REQUIRE`, `CHECK_NEAR`, `nearerSign`, `show`, `fail`, `Stop`, `VKM_TEST_JOIN`                                           |
-| `vkm_test/scratch.h`                      | `scratch`, `writeText`, `readText`, `logPath`, `logText`, `countInLog`, `skip`, `missingDevice`, `inChild` and its `Ended`, `allocations` |
-| `vkm_test/hooks.h`                        | `Hooks`, `Hook`, `Flush` and `Case`: what a suite runs around each test and before `logText()` and `countInLog()` read its log            |
-| `vkm_test/utf8_code_page.rc`              | The Windows manifest a suite's binary carries                                                                                             |
-| `cmake/discover.cmake`                    | `vkm_discover_tests`                                                                                                                      |
-| `cmake/calls.cmake`                       | `vkm_test_calls`                                                                                                                          |
-| `cmake/consumer.cmake`, `cmake/consumer/` | `vkm_test_consumer`                                                                                                                       |
-| `cmake/includes.cmake`                    | `vkm_test_includes`                                                                                                                       |
+| File                                      | What                                                                                                                                                              |
+|-------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `vkm_test/check.h`                        | `TEST`, `CHECK`, `REQUIRE`, `CHECK_NEAR`, `nearerSign`, `show`, `fail`, `Stop`, `VKM_TEST_JOIN`                                                                   |
+| `vkm_test/scratch.h`                      | `scratch`, `writeText`, `readText`, `utf8Path`, `utf8Text`, `logPath`, `logText`, `countInLog`, `skip`, `missingDevice`, `inChild` and its `Ended`, `allocations` |
+| `vkm_test/hooks.h`                        | `Hooks`, `Hook`, `Flush` and `Case`: what a suite runs around each test and before `logText()` and `countInLog()` read its log                                    |
+| `vkm_test/utf8_code_page.rc`              | The Windows manifest a suite's binary carries                                                                                                                     |
+| `cmake/discover.cmake`                    | `vkm_discover_tests`                                                                                                                                              |
+| `cmake/calls.cmake`                       | `vkm_test_calls`                                                                                                                                                  |
+| `cmake/consumer.cmake`, `cmake/consumer/` | `vkm_test_consumer`                                                                                                                                               |
+| `cmake/includes.cmake`                    | `vkm_test_includes`                                                                                                                                               |
 
 ## Tests
 
@@ -99,4 +99,4 @@ The library is `vkm_test`, static, holding the runner's `main`: a suite's binary
 
 ## License
 
-vkmTest is source-available under the [vkmEngine License](LICENSE), the engine's own, which holds for each vkm library used alone.
+vkmTest is source-available under the [vkmEngine License](LICENSE), the engine's own, which holds for each vkm library used alone. [CONTRIBUTING.md](CONTRIBUTING.md) says how a change is shared.

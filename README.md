@@ -1,40 +1,80 @@
 # vkmTest
 
-The test harness of vkmEngine and its libraries. A test is a promise in its name and checks in its body; each runs in a process of its own and is a CTest of its own, so a crash, a hang or a process-wide singleton is one test's alone.
+vkmTest is a test harness for C++, built on CTest. A test is a name that says what works, and a body of checks. Each test runs in a process of its own and is a CTest of its own, so a crash, a hang or a leftover global concerns that test alone.
+
+It has four parts. Three are headers under `vkm_test/`, and one is a set of CMake functions:
+
+| Part                                | What it gives a suite                                                              |
+|-------------------------------------|------------------------------------------------------------------------------------|
+| [`check.h`](#checks)                | `TEST`, and for its body `CHECK`, `REQUIRE`, `CHECK_NEAR` and `WAIT_FOR`           |
+| [`scratch.h`](#what-every-test-has) | A folder for each test, a way to skip, a child process, and a count of allocations |
+| [`hooks.h`](#hooks)                 | What a suite does before and after each of its tests, such as opening a log        |
+| [`cmake/`](#the-cmake-functions)    | `vkm_discover_tests`, and three checks of how a library is built                   |
+
+A suite is a program. The library brings its `main`, which runs the one test that is named on the command line:
+
+```
+ctest --> the suite's binary, once for each test --> setUp --> the test's body --> tearDown --> passed, failed or skipped
+```
+
+## A first suite
+
+A test is written like this, in a file such as `tests/numbers.cpp`:
 
 ```cpp
+#include <string>
+
 #include "vkm_test/check.h"
 
-TEST("a line logged parses back as written") {
-    const std::optional<Vkm::Log::Line> line = Vkm::Log::parseLine("[2026-01-02 03:04:05.006] [APP] [INFO] hello");
-    REQUIRE(line);
-    CHECK(line->message == "hello");
+TEST("a number written as text reads back as the same number") {
+    const std::string text = std::to_string(42);
+    REQUIRE(!text.empty());         // stops the test when it fails
+    CHECK(std::stoi(text) == 42);   // goes on when it fails, and prints both sides
 }
 ```
 
-## Conventions
-
-- **A test's full name is `<area>: <what works>`.** The area is the suite's name where its target defines `VKM_TEST_SUITE`, as each library's suite does (`VKM_TEST_SUITE="vkm_log"`); without it, the area is the folder under the last `tests/` in the test's path, so `tests/physics/contacts.cpp` is in `physics`. A name is a constant the compiler reads, a string literal or a `constexpr` one, and one holding a `;`, `[`, `]`, `\` or a line break, which mean something in the list discovery reads, does not compile. A test with no area, two tests of one name, an area holding one of them, two names whose folders would be one, an area or a name with no ASCII letter or digit to name its folder (below), or a second `Hooks`, stops the binary before anything runs, saying each. Names and folders are told apart within one binary: two binaries of one area, in one folder, could each hold a test of one name, which would share a folder.
-- **`CHECK` goes on and `REQUIRE` stops the test,** so one run shows every check that failed. A failed check prints its expression as written and, for a comparison, both sides, as `show()` prints a value (`vkm_test/check.h`), on one line: a control byte as `\xNN`. A check that holds prints nothing, so the check itself allocates nothing. Integers compare by value, whatever their signs. A check takes one comparison, so `a && b` or `a || b` takes its own parentheses: `CHECK((a && b))`. Checks are for the test's own thread.
-- **`CHECK_NEAR(a, b, tolerance)` holds when no part is further apart than the tolerance,** and a NaN part is near nothing. Numbers are subtracted as doubles. A unit quaternion's q and -q are one rotation, which a part by part compare calls far apart: `CHECK_NEAR(Vkm::Test::nearerSign(rotation, expected), expected, 1e-5f)`.
-- **`skip(reason)` ends a test that cannot run on this machine** with exit 77, which CTest shows as skipped, unless a check failed before it. `missingDevice(required, reason)` skips a test for want of a device, but fails it where the environment variable `required` is `1`, as a machine meant to have the device sets it: `missingDevice("VKM_GPU_REQUIRED", "no EGL device")`.
-- **Each test has a folder of its own,** `scratch()`: `test_scratch/<area>/<test>` beside the suite's binary, each part made a folder name: its ASCII letters, in lower case, and digits, one `_` for each run of anything else after the first of them, cut at 80 characters, and a `_` after a name Windows keeps for a device, such as `aux`. It is empty when the test starts but for its `home` folder, removed after a pass and kept otherwise. While it runs, the user's own folders (`XDG_CONFIG_HOME`, `XDG_STATE_HOME`, `APPDATA`, `LOCALAPPDATA`) point at that `home`, so what finds the user's folders through them writes there. A test that starts its own binary again for itself sets `VKM_TEST_AGAIN=<name>` for that run, whose folder is `<test>-<name>`, the name made a folder name as a test's is, beside its own.
-- **The harness opens no log.** A suite that keeps one per test opens it in its `setUp` hook at `logPath()`, `test.log` in the test's folder, and a test reads it back with `logText()` and `countInLog()`, which call its `flushLog` hook first, so a log written from a thread of its own, as vkmLog's is, holds every line logged before them; its `tearDown` closes it.
-- **A test that ends the process itself** before its `tearDown` is done, by `exit()`, fails, whatever its exit code.
-- **A suite's hooks** run around each of its tests, in the test's process: one `Hooks` object in the suite's own sources, naming all three, null for none, its `setUp` after the test's folder is made and before its body, its `flushLog` before `logText()` and `countInLog()` read the test's log, its `tearDown` after the body, whether it returned, stopped, skipped or threw, and before the process's statics are destroyed. `setUp` and `tearDown` are given the test as a `Case`: its area, name and file.
-- `inChild(body)` runs `body` in a child process and says how it ended: `Ended::Returned`, `Stopped` for an abort, or `Otherwise`, as for a check that fails in it, which ends it there. The child is the calling thread alone, as fork makes it, and is ended after 60 seconds; one that cannot start fails the test. `allocations()` counts every `operator new` in the process but a Windows DLL's own, so a test can see a hot path allocate nothing. Each skips the test where it cannot hold: `inChild` on Windows, which has no fork, and `allocations` under a sanitizer.
-
-## A suite
+The suite is built and handed to CTest like this:
 
 ```cmake
-file(GLOB _vkm_log_test_sources CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
-add_executable(vkm_log_tests ${_vkm_log_test_sources})
-target_link_libraries(vkm_log_tests PRIVATE vkm_log vkm_test)
-target_compile_definitions(vkm_log_tests PRIVATE VKM_TEST_SUITE="vkm_log")
-vkm_discover_tests(vkm_log_tests vkm_log)
+enable_testing()
+add_executable(my_game_tests tests/numbers.cpp)
+target_link_libraries(my_game_tests PRIVATE vkm_test)
+target_compile_definitions(my_game_tests PRIVATE VKM_TEST_SUITE="my_game")
+vkm_discover_tests(my_game_tests my_game)
 ```
 
-A suite that logs opens each test's log in its hooks, writes it out before a test reads it, and closes it after:
+`ctest -L my_game` then runs every test of the suite. The first one is called `my_game: a number written as text reads back as the same number`. The binary also runs by hand: `--list` prints its tests, and a test's full name runs that test.
+
+## The parts
+
+The headers document every call, and [how it works](docs/how-it-works.md) explains what happens behind them.
+
+### Checks
+
+`TEST("what works") { ... }` is a test. Its name is a promise, and its body checks that the promise holds.
+
+- **`CHECK` goes on after a failure, and `REQUIRE` stops the test.** So one run shows every check that failed. `REQUIRE` is for a check that the rest of the test cannot run without.
+- **A failed check prints its expression and, for a comparison, both sides.** Of two containers with an index, such as vectors, it also prints where they first differ. A check that holds prints nothing, and allocates nothing itself.
+- **A check takes one comparison.** Put `a && b` in parentheses of its own: `CHECK((a && b))`.
+- **Integers compare by value,** whatever their signs, so a size can be compared with a plain number.
+- **`CHECK_NEAR(a, b, tolerance)`** is for floating-point values. It compares vectors and matrices part by part, and nothing is near a NaN.
+- **`WAIT_FOR(condition)` waits until something has happened,** such as an answer from another thread. It has no limit: [the suite's `TIMEOUT` or `ctest --timeout` stops a test that hangs](docs/how-it-works.md#vkm_discover_tests), and the test's output says what it waited for.
+- **Checks belong to the test's own thread.**
+
+A quaternion and its negation are the same rotation. To compare two, give one the sign of the other with `nearerSign` (`check.h`).
+
+### What every test has
+
+- **A folder of its own, `scratch()`.** It is empty when the test starts, but for a folder `home`. It is removed when the test passes, and kept otherwise, with the files that the test wrote. While a test runs, the environment variables that name the user's own folders point at that `home`, so code that finds the folders through them does not write into the real ones.
+- **A way to skip.** `skip(reason)` ends a test that cannot run on this machine. `missingDevice(variable, reason)` does so when a device is missing, but fails the test where the environment variable is `1`, as on a machine that is meant to have the device.
+- **A child process.** `inChild(body)` runs the body in a child and says how it ended, so a test can see that an assert stops the program. The child never outlives its test. It needs fork, so it skips the test on Windows.
+- **A count of allocations.** `allocations()` counts every `operator new`, so a test can see that a hot path allocates nothing. It skips the test under a sanitizer.
+
+### Hooks
+
+A suite that has something to do around each of its tests declares one `Hooks` object. It names three functions, with null for none: `setUp` runs before a test's body, and `tearDown` after it, also when the body stopped, skipped or threw.
+
+The middle one is `flushLog`. The harness opens no log itself, but a suite may open one for each test at `logPath()`. A test then reads it with `logText()` and `countInLog()`, which call `flushLog` first, so a log with a writer thread has written its lines. With vkmLog, the hooks are:
 
 ```cpp
 #include "vkm_log/log_file.h"
@@ -51,52 +91,63 @@ const Vkm::Test::Hooks g_hooks(openLog, Vkm::Log::flush, closeLog);
 } // namespace
 ```
 
-The binary runs one test: `<binary> --list` names them and `<binary> "<area>: <what works>"` runs one, exiting 0 when it passed, 1 when it failed, 77 when it skipped and 2 when it could not run.
+### The CMake functions
 
-| CMake function                                                                       | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-|--------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `vkm_discover_tests(<target> <suite> [LABELS <label>...] [WORKING_DIRECTORY <dir>])` | Each test the binary lists is a CTest of its own when CTest runs: named as listed, labeled with its area, `<suite>` and `LABELS`, run in `WORKING_DIRECTORY` or else the binary's folder, skipped on 77, stopped after 300 seconds as hung. The binary is listed and run through the target's `CROSSCOMPILING_EMULATOR` where it has one, as a cross build's does. Under a multi-config generator it reads the build type `ctest -C` names. A binary that is not built, cannot list its tests or lists none, or, under a multi-config generator, a run whose `-C` names none of the build types it was built for, stands as one failing test named for `<suite>` and `<target>`, which says what went wrong, for a listing that failed how `--list` ended and the last 4000 bytes it said. |
-| `vkm_test_calls(<name> <library> <symbol> CALLED <bool>)`                            | The CTest `<name>`: with `CALLED` on, some object of the library calls `<symbol>`, which it does not define itself; with it off, none does. `<symbol>` is a regular expression matched against each undefined symbol of an object, alone, as the toolchain's `nm -C -u` names it: a C++ function by its qualified name, its parameters after it, so `"Vkm::OpenGL::checkGLError"` matches a call of it, and `"^Vkm::Log::assertFail[(][)]$"` names one whole; on Windows a call through `__declspec(dllimport)` keeps its mangled `__imp_` name. `CALLED` may be a generator expression, such as `$<CONFIG:Debug>`.                                                                                                                                                                |
-| `vkm_test_consumer(<name> <library> [REQUIRES <target>...])`                         | The CTest `<name>`: the target `<library>`'s folder, added to a project of its own as a consumer adds it, with the build's compilers and build tool, and its toolchain where it crosses, configures with each target it requires added first, an empty imported stand-in, so a namespaced name such as `glm::glm` is one too, and without any one of them stops with an error that says `requires the target '<target>'`.                                                                                                                                                                                                                                                                                                                                                          |
-| `vkm_test_includes(<name> <library> [ALLOW <rule>...])`                              | The CTest `<name>`: every `#include` of the library's `.h` and `.cpp` files, in `<library>/` under its folder, is its own, the standard library's (`<name>`) or one a rule allows, and no public header includes a private one, in `<library>/detail/`, which is the library's alone. A rule is `"<headers>"`, which any of its files may include, or `"<headers> in <files>"`, which those alone may, each a regular expression matched whole against the include's path or the file's name: `ALLOW "glm/.*" "miniaudio.h in device.cpp\|decode.cpp"`. A library with no such file fails.                                                                                                                                                                                         |
+`vkm_discover_tests` makes each test of a binary a CTest, as in the first suite above. The other three each add one CTest that checks a library:
 
-The three checks are labeled with their name's prefix, before its colon.
+| CMake function      | What the CTest checks                                                                           |
+|---------------------|-------------------------------------------------------------------------------------------------|
+| `vkm_test_includes` | The library includes only its own headers, the standard library's, and those that a rule allows |
+| `vkm_test_consumer` | The library configures in a project that adds it, and says which target is missing when one is  |
+| `vkm_test_calls`    | The library calls a given symbol, or does not                                                   |
 
-## Requirements
+[How it works](docs/how-it-works.md#the-cmake-functions) has the arguments of each.
 
-CMake 3.25 or above, and GCC 12 or above or Clang, with C++17, through `g++` or `clang++` (clang-cl is refused), on Linux or on Windows (MSYS2's UCRT64), where a suite's binary lies within MAX_PATH, 260 characters, as the folders of its tests under it must.
+## Rules that hold everywhere
 
-## Use
+- **A test's full name is `<area>: <what works>`.** The area is the suite's `VKM_TEST_SUITE`, or else [a folder in the path of the test's file](docs/how-it-works.md#a-tests-name).
+- **A name that CTest could not list does not compile,** such as one that holds a `;`. [How it works](docs/how-it-works.md#a-tests-name) has the characters.
+- **A suite that is not sound does not run.** Two tests of one name, for example, stop the binary before any test runs, and it says which they are.
+- **A test that ends the process with `exit()` fails,** whatever the exit code is.
 
-Add it as a submodule and `add_subdirectory` it; it requires no other target, and once it is added the four functions are defined.
+## Adding it to a project
+
+Add the repository as a submodule:
 
 ```
 git submodule add https://github.com/V-KMilev/vkmTest.git modules/vkmTest
 ```
 
-The library is `vkm_test`, static, holding the runner's `main`: a suite's binary is its tests and this. Headers are included by the library's folder, `#include "vkm_test/check.h"`; everything is in `Vkm::Test` but the macros, `main` and the program's `operator new` and `delete`, which it replaces to count `allocations()`. On Windows it gives a suite's binary a manifest whose code page is UTF-8, so a path in any script reaches a C library's narrow calls whole; a binary given another manifest besides does not link. A suite of a shared library puts its binary beside the library, where Windows looks for the DLL, as vkmLog's does (`RUNTIME_OUTPUT_DIRECTORY`).
+Then `add_subdirectory` it, which also defines the four CMake functions, and link `vkm_test` to a suite's binary. It needs no other target. Include headers by the library's folder, and find everything but the macros in `Vkm::Test`:
+
+```cpp
+#include "vkm_test/check.h"
+```
+
+The library is static. It brings the binary's `main` and replaces its `operator new` and `operator delete`, which is how it counts allocations. The suite of a shared library puts its binary beside that library (`RUNTIME_OUTPUT_DIRECTORY`), because Windows looks for a program's DLLs in its own folder.
+
+**Requirements:** C++17 and CMake 3.28, with GCC 15.2 or Clang 21.1.8, the versions that CI builds with (`ci/toolchain.json`), on Linux or Windows. The compiler must run as `g++` or `clang++`; clang-cl is refused, and so is GCC before 12. On Windows, [paths have a limit](docs/how-it-works.md#on-windows).
 
 | Option                 | Default                                 | What                                                                      |
 |------------------------|-----------------------------------------|---------------------------------------------------------------------------|
 | `VKM_TEST_BUILD_TESTS` | `ON` built alone, `OFF` as a subproject | Builds `vkm_test_tests`: each test a CTest of its own, labeled `vkm_test` |
 
-## What it holds
+## Headers
 
-| File                                      | What                                                                                                                                      |
-|-------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|
-| `vkm_test/check.h`                        | `TEST`, `CHECK`, `REQUIRE`, `CHECK_NEAR`, `nearerSign`, `show`, `fail`, `Stop`, `VKM_TEST_JOIN`                                           |
-| `vkm_test/scratch.h`                      | `scratch`, `writeText`, `readText`, `logPath`, `logText`, `countInLog`, `skip`, `missingDevice`, `inChild` and its `Ended`, `allocations` |
-| `vkm_test/hooks.h`                        | `Hooks`, `Hook`, `Flush` and `Case`: what a suite runs around each test and before `logText()` and `countInLog()` read its log            |
-| `vkm_test/utf8_code_page.rc`              | The Windows manifest a suite's binary carries                                                                                             |
-| `cmake/discover.cmake`                    | `vkm_discover_tests`                                                                                                                      |
-| `cmake/calls.cmake`                       | `vkm_test_calls`                                                                                                                          |
-| `cmake/consumer.cmake`, `cmake/consumer/` | `vkm_test_consumer`                                                                                                                       |
-| `cmake/includes.cmake`                    | `vkm_test_includes`                                                                                                                       |
+Each header is under `vkm_test/`.
+
+| Header      | What                                                                                                                                                           |
+|-------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `check.h`   | `TEST`, `CHECK`, `REQUIRE`, `CHECK_NEAR`, `WAIT_FOR`, `nearerSign`, `show`, `fail`, `Stop`, and `VKM_TEST_JOIN` for a suite's own macro that wraps `TEST`      |
+| `scratch.h` | `scratch`, `writeText`, `readText`, `utf8Path`, `utf8Text`, `logPath`, `logText`, `countInLog`, `skip`, `missingDevice`, `inChild` with `Ended`, `allocations` |
+| `hooks.h`   | `Hooks`, with the types of its functions, `Hook` and `Flush`, and `Case`, the test that `setUp` and `tearDown` are given                                       |
 
 ## Tests
 
-`tests/` holds the harness's own suite, built with `VKM_TEST_BUILD_TESTS`: each test is a CTest named `vkm_test: <what works>` and labeled `vkm_test`, so `ctest -L vkm_test` runs them in the tree of a consumer that calls `enable_testing()`. What the harness makes of a test that fails, skips or throws is seen from outside: `tests/fixture/` holds a suite whose tests end each way on purpose, which `tests/run.cmake` runs one at a time and `tests/discovery.cmake` reads back through CTest. It also holds three small libraries, one in a vkm library's shape and two not, for the consumer, calls and includes checks.
+`VKM_TEST_BUILD_TESTS` builds the harness's own suite, in `tests/`. Each test is a CTest named `vkm_test: <what works>`. In a project that calls `enable_testing()`, run them with `ctest -L vkm_test`, and add `-C <config>` under a multi-config generator.
+
+`tests/fixture/` has a suite whose tests fail, skip or throw on purpose. `tests/run.cmake` runs its tests one at a time, and `tests/discovery.cmake` reads them back through CTest. The folder also has three small libraries for the three library checks, one in the shape of a vkm library and two that are not.
 
 ## License
 
-vkmTest is source-available under the [vkmEngine License](LICENSE), the engine's own, which holds for each vkm library used alone.
+vkmTest is source-available under the [vkmEngine License](LICENSE), the engine's own, which holds for each vkm library used alone. [CONTRIBUTING.md](CONTRIBUTING.md) says how a change is shared.

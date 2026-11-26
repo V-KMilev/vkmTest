@@ -47,8 +47,10 @@ target_compile_options(${PROJECT_NAME} PRIVATE ${_vkm_test_warnings})
 # The library must see a NaN in a check's values (vkm_test/check.cpp), also under a consumer's -ffast-math. It is private, because a suite may test its own code under those flags.
 target_compile_options(${PROJECT_NAME} PRIVATE -fno-finite-math-only)
 
-# What a suite's CMake calls, defined for whoever adds the library: vkm_discover_tests.
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/discover.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/calls.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/consumer.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/includes.cmake)
 
 option(VKM_TEST_BUILD_TESTS "Build the vkm_test test suite" ${PROJECT_IS_TOP_LEVEL})
 if(VKM_TEST_BUILD_TESTS)

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.28.0)
 
-project(vkm_test VERSION 0.0.0 LANGUAGES CXX)
+project(vkm_test VERSION 1.0.0 LANGUAGES CXX)
 
 # clang-cl is refused too: it is Clang, but it reads -Wall as every warning there is. GCC 11 does not take the _Pragma of a CHECK in a lambda inside another check.
 if(NOT CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang)$" OR NOT CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "GNU"

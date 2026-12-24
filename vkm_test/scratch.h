@@ -95,7 +95,7 @@ Ended inChild(const std::function<void()>& body);
 /**
  * @brief How many times the process has called operator new so far, in any form and on any thread.
  *
- * On Windows, the calls of a DLL are not counted. Under a sanitizer, the test is skipped.
+ * On Windows, the calls of a DLL are not counted. Under a sanitizer that brings an operator new of its own, such as AddressSanitizer, the test is skipped.
  */
 uint64_t allocations();
 

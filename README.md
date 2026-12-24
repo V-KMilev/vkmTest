@@ -68,7 +68,7 @@ A quaternion and its negation are the same rotation. To compare two, give one th
 - **A folder of its own, `scratch()`.** It is empty when the test starts, but for a folder `home`. It is removed when the test passes, and kept otherwise, with the files that the test wrote. While a test runs, `XDG_CONFIG_HOME`, `XDG_STATE_HOME`, `APPDATA` and `LOCALAPPDATA` point at that `home`, so code that finds the user's folders through them does not write into the real ones.
 - **A way to skip.** `skip(reason)` ends a test that cannot run on this machine. `missingDevice(variable, reason)` does so when a device is missing, but fails the test where the environment variable is `1`, as on a machine that is meant to have the device.
 - **A child process.** `inChild(body)` runs the body in a child and says how it ended, so a test can see that an assert stops the program. The child never outlives its test. It needs fork, so it skips the test on Windows.
-- **A count of allocations.** `allocations()` counts every `operator new`, so a test can see that a hot path allocates nothing. It skips the test under a sanitizer.
+- **A count of allocations.** `allocations()` counts every `operator new`, so a test can see that a hot path allocates nothing. It skips the test under a sanitizer that brings an `operator new` of its own, such as AddressSanitizer.
 
 ### Hooks
 

@@ -81,7 +81,7 @@ vkm_test_calls(<name> <library> <symbol> CALLED <bool>)
 
 With `CALLED` on, at least one object of the library must call `<symbol>` without defining it. With `CALLED` off, none may. `CALLED` may be a generator expression, such as `$<CONFIG:Debug>`.
 
-`<symbol>` is a regular expression. It is matched against each undefined symbol of an object, as the toolchain's `nm -C -u` names it. nm names a C++ function by its qualified name with its parameters after it. So `"Vkm::OpenGL::checkGLError"` matches a call of that function, and `"^Vkm::Log::assertFail[(][)]$"` matches one name as a whole. On Windows, a call through `__declspec(dllimport)` keeps its mangled `__imp_` name.
+`<symbol>` is a regular expression. It is matched against each undefined symbol of an object, as the toolchain's `nm -C -u` names it. nm names a C++ function by its qualified name with its parameters after it. So `"Vkm::OpenGL::checkGLError"` matches a call of that function, and `"^Vkm::Log::flush[(][)]$"` matches one name as a whole. On Windows, a call through `__declspec(dllimport)` keeps its mangled `__imp_` name.
 
 ### vkm_test_consumer
 

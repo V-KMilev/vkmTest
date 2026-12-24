@@ -72,7 +72,7 @@ A quaternion and its negation are the same rotation. To compare two, give one th
 
 ### Hooks
 
-A suite that has something to do around each of its tests declares one `Hooks` object. It names three functions, with null for none: `setUp` runs before a test's body, and `tearDown` after it, also when the body stopped, skipped or threw.
+A suite that has something to do around each of its tests declares one `Hooks` object. It names three functions, with null for none: `setUp` runs before a test's body, and `tearDown` after it, also when either of them stopped, skipped or threw.
 
 The middle one is `flushLog`. The harness opens no log itself, but a suite may open one for each test at `logPath()`. A test then reads it with `logText()` and `countInLog()`, which call `flushLog` first, so a log with a writer thread has written its lines. With vkmLog, the hooks are:
 

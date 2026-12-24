@@ -30,7 +30,7 @@ struct Hooks {
      *
      * @param setUp    Runs before the body, once the test's folder is made and the user's folders point into it. A skip(), a REQUIRE or a throw in it ends the test as one in the body does.
      * @param flushLog Runs each time that logText() or countInLog() is about to read the test's log. It must write out every line logged so far.
-     * @param tearDown Runs after the body, also when the body stopped, skipped or threw, and before the process's statics are destroyed. A skip(), a REQUIRE or a throw in it counts as one in the body does, and what the body reported stays.
+     * @param tearDown Runs after the body, also when setUp or the body stopped, skipped or threw, and before the process's statics are destroyed. A skip(), a REQUIRE or a throw in it counts as one in the body does, and what the body reported stays.
      */
     explicit Hooks(Hook setUp, Flush flushLog, Hook tearDown);
 };

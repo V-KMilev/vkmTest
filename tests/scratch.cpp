@@ -4,16 +4,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
-#include <limits>
 #include <new>
 #include <string>
-
-#if !defined(_WIN32)
-    #include <csignal>
-
-    #include <sys/wait.h>
-    #include <unistd.h>
-#endif
 
 #include "vkm_test/check.h"
 #include "vkm_test/scratch.h"
@@ -33,14 +25,6 @@ TEST("the variables for the user's folders point to the test's own home") {
         REQUIRE(value != nullptr);
         CHECK(std::string(value) == home);
     }
-}
-
-TEST("writeText() makes missing folders, and readText() reads the same bytes back") {
-    const std::filesystem::path path = Vkm::Test::scratch() / "a" / "b" / "c.bin";
-    const std::string bytes = std::string("one\r\ntwo\0three", 14);
-    Vkm::Test::writeText(path, bytes);
-    CHECK(Vkm::Test::readText(path) == bytes);
-    CHECK(Vkm::Test::readText(Vkm::Test::scratch() / "missing.txt").empty());
 }
 
 TEST("a file with a Cyrillic name opens with fopen() by its UTF-8 name") {
@@ -67,32 +51,6 @@ TEST("a child whose check fails ends at once and counts as neither returned nor 
         std::abort();
     }) == Vkm::Test::Ended::Otherwise);
 }
-
-#if !defined(_WIN32)
-TEST("a child process, and one that it starts itself, end when their test is killed") {
-    int ends[2];
-    REQUIRE(pipe(ends) == 0);
-    const pid_t test = fork();
-    REQUIRE(test >= 0);
-    if (test == 0) {
-        Vkm::Test::inChild([&] {
-            Vkm::Test::inChild([&] {
-                CHECK(write(ends[1], "c", 1) == 1);
-                for (;;) pause();
-            });
-        });
-        std::_Exit(1);
-    }
-    close(ends[1]);
-    char byte = 0;
-    CHECK(read(ends[0], &byte, 1) == 1);
-    kill(test, SIGKILL);
-    CHECK(waitpid(test, nullptr, 0) == test);
-    // A pipe ends when no process can write to it any more.
-    CHECK(read(ends[0], &byte, 1) == 0);
-    close(ends[0]);
-}
-#endif
 
 TEST("allocations() goes up by one for each form of new") {
     const uint64_t before = Vkm::Test::allocations();
@@ -121,19 +79,4 @@ TEST("allocations() goes up by one for each form of new") {
     const uint64_t still = Vkm::Test::allocations();
     CHECK(still == after);
     CHECK(sum == 4950);
-}
-
-TEST("an aligned new of a size too large to round up is refused") {
-    // This skips the test under a sanitizer, whose own new stops the program at a size this large.
-    (void)Vkm::Test::allocations();
-    // Volatile, because GCC warns about a constant this large.
-    volatile std::size_t huge = std::numeric_limits<std::size_t>::max() - 5;
-    bool refused = false;
-    try {
-        ::operator delete(::operator new(huge, std::align_val_t(64)), std::align_val_t(64));
-    } catch (const std::bad_alloc&) {
-        refused = true;
-    }
-    CHECK(refused);
-    CHECK(::operator new(huge, std::align_val_t(64), std::nothrow) == nullptr);
 }

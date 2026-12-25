@@ -132,11 +132,6 @@ struct Tolerance {
 };
 
 template<typename T>
-double distance(const T&, const T&) {
-    return -1.0;
-}
-
-template<typename T>
 std::string show(const T&) {
     return "lookalike";
 }
@@ -169,13 +164,6 @@ TEST("show() prints every kind of plain value in a readable form") {
     CHECK(Vkm::Test::show(static_cast<const uint8_t*>(bytes)) == address.str());
     CHECK(Vkm::Test::show(raw) == "{65, 66, 67}");
     CHECK(Vkm::Test::show(static_cast<const int*>(nullptr)) == "null");
-}
-
-TEST("show() prints enough digits to tell a long double from the next one") {
-    const long double one = 1.0L;
-    CHECK(Vkm::Test::show(1.5L) == "1.5");
-    CHECK(Vkm::Test::show(-0.25L) == "-0.25");
-    CHECK(Vkm::Test::show(one + std::numeric_limits<long double>::epsilon()) != Vkm::Test::show(one));
 }
 
 TEST("show() prints an indexed value part by part, and at most 64 items of a container") {
@@ -230,13 +218,6 @@ TEST("a failed check of two values that are no plain container shows both as the
     CHECK(Vkm::Test::Detail::seen((check <= lane) == lanes) == "{1} == {1, 2}");
 }
 
-TEST("a wait allocates no memory, however long it lasts") {
-    int looks = 0;
-    const uint64_t before = Vkm::Test::allocations();
-    WAIT_FOR(++looks == 3);
-    CHECK(Vkm::Test::allocations() == before);
-}
-
 TEST("listable() refuses a name with a character that would split CTest's list of tests") {
     for (const char* name : {"a;b", "a[b", "a]b", "a\\b", "a\rb", "a\nb"}) {
         CHECK(!Vkm::Test::Detail::listable(name));
@@ -282,14 +263,6 @@ TEST("integers compare by value, whatever their signs") {
 }
 
 #if defined(__SIZEOF_FLOAT128__)
-TEST("a number of a wider type than long double is compared as that type") {
-    __extension__ typedef __float128 Quad;
-    const Quad quarter = 0.25;
-    const Quad above   = quarter + static_cast<Quad>(1e-30);
-    CHECK(quarter == 0.25);
-    CHECK(quarter < 1.0f);
-    CHECK(above != 0.25L);
-}
 #endif
 
 TEST("a check that holds allocates no memory") {

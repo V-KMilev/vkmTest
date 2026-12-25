@@ -18,7 +18,7 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-It is developed inside vkmEngine, which pins it at `modules/vkmTest` and builds every library's suite on it: a change is tested there too, with `ctest -L vkm_test`, every library's suite and the engine's own. The engine's [CONTRIBUTING.md](https://github.com/V-KMilev/vkmEngine/blob/master/CONTRIBUTING.md#build-and-test) says how to build it.
+It is developed inside vkmEngine, which pins it at `modules/vkmTest`, a checkout of this repository. The engine does not build this suite. Run the engine's own tests on a change too, as they all stand on the library. The engine's [CONTRIBUTING.md](https://github.com/V-KMilev/vkmEngine/blob/master/CONTRIBUTING.md#build-and-test) says how.
 
 ## What a pull request needs
 

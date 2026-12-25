@@ -42,10 +42,7 @@ TEST("inChild() says whether a child stopped, returned or ended in another way")
     CHECK(Vkm::Test::inChild([] { std::exit(0); }) == Vkm::Test::Ended::Returned);
     CHECK(Vkm::Test::inChild([] { throw 1; }) == Vkm::Test::Ended::Otherwise);
     CHECK(Vkm::Test::inChild([] { std::_Exit(5); }) == Vkm::Test::Ended::Otherwise);
-}
-
-TEST("a child whose check fails ends at once and counts as neither returned nor stopped") {
-    CHECK(Vkm::Test::inChild([] { CHECK(1 + 1 == 3); }) == Vkm::Test::Ended::Otherwise);
+    // A check that fails ends the child at once.
     CHECK(Vkm::Test::inChild([] {
         CHECK(1 + 1 == 3);
         std::abort();

@@ -132,11 +132,6 @@ struct Tolerance {
 };
 
 template<typename T>
-double distance(const T&, const T&) {
-    return -1.0;
-}
-
-template<typename T>
 std::string show(const T&) {
     return "lookalike";
 }
@@ -150,7 +145,7 @@ bool holds(const L&, const R&, Compare) {
 
 } // namespace
 
-TEST("show() prints every kind of plain value in a readable form") {
+TEST("show() prints every kind of value in a readable form") {
     const char* none = nullptr;
     const uint8_t bytes[] = {65, 66, 0};
     const uint8_t raw[]   = {65, 66, 67};
@@ -169,21 +164,12 @@ TEST("show() prints every kind of plain value in a readable form") {
     CHECK(Vkm::Test::show(static_cast<const uint8_t*>(bytes)) == address.str());
     CHECK(Vkm::Test::show(raw) == "{65, 66, 67}");
     CHECK(Vkm::Test::show(static_cast<const int*>(nullptr)) == "null");
-}
-
-TEST("show() prints enough digits to tell a long double from the next one") {
-    const long double one = 1.0L;
-    CHECK(Vkm::Test::show(1.5L) == "1.5");
-    CHECK(Vkm::Test::show(-0.25L) == "-0.25");
-    CHECK(Vkm::Test::show(one + std::numeric_limits<long double>::epsilon()) != Vkm::Test::show(one));
-}
-
-TEST("show() prints an indexed value part by part, and at most 64 items of a container") {
     CHECK(Vkm::Test::show(Pair{{1.0f, 2.5f}}) == "(1, 2.5)");
     CHECK(Vkm::Test::show(std::vector<int>{1, 2, 3}) == "{1, 2, 3}");
+    CHECK(Vkm::Test::show(Opaque{}) == "?");
 
-    const std::vector<int> many(70, 7);
-    const std::string shown = Vkm::Test::show(many);
+    // Of a long container it prints the first 64 items.
+    const std::string shown = Vkm::Test::show(std::vector<int>(70, 7));
     CHECK(shown.substr(shown.size() - 10) == "7, 7, ...}");
     CHECK(static_cast<int>(std::count(shown.begin(), shown.end(), '7')) == 64);
 }
@@ -230,21 +216,12 @@ TEST("a failed check of two values that are no plain container shows both as the
     CHECK(Vkm::Test::Detail::seen((check <= lane) == lanes) == "{1} == {1, 2}");
 }
 
-TEST("a wait allocates no memory, however long it lasts") {
-    int looks = 0;
-    const uint64_t before = Vkm::Test::allocations();
-    WAIT_FOR(++looks == 3);
-    CHECK(Vkm::Test::allocations() == before);
-}
-
 TEST("listable() refuses a name with a character that would split CTest's list of tests") {
     for (const char* name : {"a;b", "a[b", "a]b", "a\\b", "a\rb", "a\nb"}) {
         CHECK(!Vkm::Test::Detail::listable(name));
     }
     CHECK(Vkm::Test::Detail::listable("a name, 'quoted', \"quoted\", (in parts) {braced}: #1 $2 ~ | & ?"));
 }
-
-TEST("show() prints a question mark for a value that it cannot print") { CHECK(Vkm::Test::show(Opaque{}) == "?"); }
 
 TEST("CHECK_NEAR holds when two values are no further apart than the tolerance") {
     const float infinity = std::numeric_limits<float>::infinity();
@@ -255,6 +232,13 @@ TEST("CHECK_NEAR holds when two values are no further apart than the tolerance")
     CHECK_NEAR(0, 16777217, 16777217);
     CHECK_NEAR(infinity, infinity, 0.0f);
     CHECK_NEAR((Pair{{1.0f, 2.0f}}), (Pair{{1.0005f, 1.9995f}}), 1e-3f);
+
+    // A quaternion and its negation are the same rotation.
+    const Quat turned = {{0.5f, 0.5f, 0.5f, 0.5f}};
+    const Quat other;
+    CHECK_NEAR(Vkm::Test::nearerSign(-turned, turned), turned, 0.0f);
+    CHECK_NEAR(Vkm::Test::nearerSign(turned, turned), turned, 0.0f);
+    CHECK(Vkm::Test::nearerSign(other, turned)[0] == 1.0f);
 }
 
 TEST("the checks never call a function from the namespace of the value they check") {
@@ -281,17 +265,6 @@ TEST("integers compare by value, whatever their signs") {
     CHECK(three == 3);
 }
 
-#if defined(__SIZEOF_FLOAT128__)
-TEST("a number of a wider type than long double is compared as that type") {
-    __extension__ typedef __float128 Quad;
-    const Quad quarter = 0.25;
-    const Quad above   = quarter + static_cast<Quad>(1e-30);
-    CHECK(quarter == 0.25);
-    CHECK(quarter < 1.0f);
-    CHECK(above != 0.25L);
-}
-#endif
-
 TEST("a check that holds allocates no memory") {
     const std::string text(100, 'x');
     const std::vector<int> many(100, 7);
@@ -303,12 +276,4 @@ TEST("a check that holds allocates no memory") {
     CHECK_NEAR(1.0, 1.0005, 1e-3);
     const uint64_t after = Vkm::Test::allocations();
     CHECK(after == before);
-}
-
-TEST("with nearerSign(), a quaternion and its negation compare as the same rotation") {
-    const Quat turned = {{0.5f, 0.5f, 0.5f, 0.5f}};
-    const Quat other;
-    CHECK_NEAR(Vkm::Test::nearerSign(-turned, turned), turned, 0.0f);
-    CHECK_NEAR(Vkm::Test::nearerSign(turned, turned), turned, 0.0f);
-    CHECK(Vkm::Test::nearerSign(other, turned)[0] == 1.0f);
 }

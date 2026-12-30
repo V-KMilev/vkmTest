@@ -37,18 +37,14 @@ TEST("setUp runs before the body, given the test, and the log it opens is at log
     CHECK(Vkm::Test::logText() == opened);
 }
 
-TEST("countInLog() counts how often a text is in the test's log, without overlaps") {
-    std::ofstream(Vkm::Test::logPath(), std::ios::app) << "a warning\nanother warning, a warning\nzzz\n";
+TEST("countInLog() and logText() read every line logged so far") {
+    g_held = "a warning\nanother warning, a warning\nzzz\n";
     CHECK(Vkm::Test::countInLog("warning") == 3);
     CHECK(Vkm::Test::countInLog("a warning") == 2);
     CHECK(Vkm::Test::countInLog("an error") == 0);
     CHECK(Vkm::Test::countInLog("zz") == 1);
-}
 
-TEST("logText() and countInLog() first let flushLog write the lines that the log still holds") {
-    g_held = "a line held back\n";
-    CHECK(Vkm::Test::countInLog("a line held back") == 1);
-    g_held = "another line held back\n";
+    g_held = "the last line\n";
     const std::string log = Vkm::Test::logText();
-    CHECK(log.substr(log.find('\n') + 1) == "a line held back\nanother line held back\n");
+    CHECK(log.substr(log.find('\n') + 1) == "a warning\nanother warning, a warning\nzzz\nthe last line\n");
 }

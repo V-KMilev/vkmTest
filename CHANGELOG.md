@@ -2,6 +2,10 @@
 
 Notable changes to vkmTest, newest first. Each release is tagged `vX.Y.Z`.
 
+## 1.0.1
+
+Nothing changes for a program that uses it. The library's own tests say each thing once, and vkmEngine does not build them any more: `CONTRIBUTING.md` says how to run them here.
+
 ## 1.0.0
 
 The first release: the test harness of vkmEngine and its libraries. A test is a name that says what works, and a body of checks. `vkm_test` is a static library that brings the `main` of your suite, and four CMake functions come with it. It needs no other library. The [README](README.md) has a first suite, and [how it works](docs/how-it-works.md) has the rules for names and the arguments of the CMake functions.

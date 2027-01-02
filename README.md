@@ -2,14 +2,15 @@
 
 vkmTest is a test harness for C++, built on CTest. A test is a name that says what works, and a body of checks. Each test runs in a process of its own and is a CTest of its own, so a crash, a hang or a leftover global concerns that test alone.
 
-It has four parts. Three are headers under `vkm_test/`, and one is a set of CMake functions:
+It has five parts. Four are headers under `vkm_test/`, and one is a set of CMake functions:
 
-| Part                                | What it gives a suite                                                              |
-|-------------------------------------|------------------------------------------------------------------------------------|
-| [`check.h`](#checks)                | `TEST`, and for its body `CHECK`, `REQUIRE`, `CHECK_NEAR` and `WAIT_FOR`           |
-| [`scratch.h`](#what-every-test-has) | A folder for each test, a way to skip, a child process, and a count of allocations |
-| [`hooks.h`](#hooks)                 | What a suite does before and after each of its tests, such as opening a log        |
-| [`cmake/`](#the-cmake-functions)    | `vkm_discover_tests`, and three checks of how a library is built                   |
+| Part                                  | What it gives a suite                                                              |
+|---------------------------------------|------------------------------------------------------------------------------------|
+| [`check.h`](#checks)                  | `TEST`, and for its body `CHECK`, `REQUIRE`, `CHECK_NEAR` and `WAIT_FOR`           |
+| [`scratch.h`](#what-every-test-has)   | A folder for each test, a way to skip, a child process, and a count of allocations |
+| [`sanitizer.h`](#what-every-test-has) | Whether a sanitizer is on, for a test that cannot run under one                    |
+| [`hooks.h`](#hooks)                   | What a suite does before and after each of its tests, such as opening a log        |
+| [`cmake/`](#the-cmake-functions)      | `vkm_discover_tests`, and three checks of how a library is built                   |
 
 A suite is a program. The library brings its `main`, which runs the one test that is named on the command line:
 
@@ -66,7 +67,7 @@ A quaternion and its negation are the same rotation. To compare two, give one th
 ### What every test has
 
 - **A folder of its own, `scratch()`.** It is empty when the test starts, but for a folder `home`. It is removed when the test passes, and kept otherwise, with the files that the test wrote. While a test runs, `XDG_CONFIG_HOME`, `XDG_STATE_HOME`, `APPDATA` and `LOCALAPPDATA` point at that `home`, so code that finds the user's folders through them does not write into the real ones.
-- **A way to skip.** `skip(reason)` ends a test that cannot run on this machine. `missingDevice(variable, reason)` does so when a device is missing, but fails the test where the environment variable is `1`, as on a machine that is meant to have the device.
+- **A way to skip.** `skip(reason)` ends a test that cannot run on this machine. `missingDevice(variable, reason)` does so when a device is missing, but fails the test where the environment variable is `1`, as on a machine that is meant to have the device. A test that cannot run under a sanitizer asks `VKM_TEST_SANITIZED()`, or `VKM_TEST_THREAD_SANITIZED()` for ThreadSanitizer alone. Both are in `sanitizer.h` and also work in an `#if`, for code that must not even be built then.
 - **A child process.** `inChild(body)` runs the body in a child and says how it ended, so a test can see that an assert stops the program. The child never outlives its test. It needs fork, so it skips the test on Windows.
 - **A count of allocations.** `allocations()` counts every `operator new`, so a test can see that a hot path allocates nothing. It skips the test under a sanitizer that brings an `operator new` of its own, such as AddressSanitizer.
 
@@ -136,11 +137,12 @@ The library is static. It brings the binary's `main` and replaces its `operator 
 
 Each header is under `vkm_test/`.
 
-| Header      | What                                                                                                                                                           |
-|-------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `check.h`   | `TEST`, `CHECK`, `REQUIRE`, `CHECK_NEAR`, `WAIT_FOR`, `nearerSign`, `show`, `fail`, `Stop`, and `VKM_TEST_JOIN` for a suite's own macro that wraps `TEST`      |
-| `scratch.h` | `scratch`, `writeText`, `readText`, `utf8Path`, `utf8Text`, `logPath`, `logText`, `countInLog`, `skip`, `missingDevice`, `inChild` with `Ended`, `allocations` |
-| `hooks.h`   | `Hooks`, with the types of its functions, `Hook` and `Flush`, and `Case`, the test that `setUp` and `tearDown` are given                                       |
+| Header        | What                                                                                                                                                           |
+|---------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `check.h`     | `TEST`, `CHECK`, `REQUIRE`, `CHECK_NEAR`, `WAIT_FOR`, `nearerSign`, `show`, `fail`, `Stop`, and `VKM_TEST_JOIN` for a suite's own macro that wraps `TEST`      |
+| `scratch.h`   | `scratch`, `writeText`, `readText`, `utf8Path`, `utf8Text`, `logPath`, `logText`, `countInLog`, `skip`, `missingDevice`, `inChild` with `Ended`, `allocations` |
+| `sanitizer.h` | `VKM_TEST_SANITIZED` and `VKM_TEST_THREAD_SANITIZED`, which say whether a file is built with a sanitizer                                                       |
+| `hooks.h`     | `Hooks`, with the types of its functions, `Hook` and `Flush`, and `Case`, the test that `setUp` and `tearDown` are given                                       |
 
 ## Tests
 

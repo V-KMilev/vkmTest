@@ -9,16 +9,10 @@
     #include <malloc.h>
 #endif
 
-// A sanitizer brings its own operator new and delete, so the counting ones below are left out.
-#if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
-    #define VKM_TEST_SANITIZED
-#elif defined(__has_feature)
-    #if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer) || __has_feature(memory_sanitizer)
-        #define VKM_TEST_SANITIZED
-    #endif
-#endif
+#include "vkm_test/sanitizer.h"
 
-#if !defined(VKM_TEST_SANITIZED)
+// A sanitizer brings its own operator new and delete, so the counting ones below are left out.
+#if !VKM_TEST_SANITIZED()
 
 namespace {
 
@@ -58,7 +52,7 @@ void releaseAligned(void* block) {
 namespace Vkm::Test {
 
 uint64_t allocations() {
-#if defined(VKM_TEST_SANITIZED)
+#if VKM_TEST_SANITIZED()
     skip("a sanitizer's own operator new is not counted");
 #else
     return g_allocations.load(std::memory_order_relaxed);
@@ -67,7 +61,7 @@ uint64_t allocations() {
 
 } // namespace Vkm::Test
 
-#if !defined(VKM_TEST_SANITIZED)
+#if !VKM_TEST_SANITIZED()
 
 // When GCC inlines a delete here, it sees std::free take a block from operator new, and warns.
 #if defined(__GNUC__) && !defined(__clang__)
